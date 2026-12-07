@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LexMind AI — Legal Case Assistant & Practice Management</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display / Merriweather & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Merriweather:ital,wght@0,400;0,700;1,400&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Marked.js for clean Markdown rendering of AI legal responses -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Merriweather', 'Playfair Display', 'serif'],
+                        display: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1E293B',
+                            900: '#0F172A',
+                            950: '#090D16',
+                        },
+                        gold: {
+                            500: '#D97706',
+                            600: '#B45309',
+                            700: '#92400E',
+                            100: '#FEF3C7',
+                            50: '#FFFBEB',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for refined executive look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F1F5F9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* Legal Markdown Output Typography */
+        .legal-prose h1, .legal-prose h2, .legal-prose h3 {
+            font-family: 'Merriweather', serif;
+            color: #0F172A;
+            font-weight: 700;
+            margin-top: 1.1em;
+            margin-bottom: 0.45em;
+        }
+        .legal-prose h1 { font-size: 1.25rem; }
+        .legal-prose h2 { font-size: 1.1rem; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; }
+        .legal-prose h3 { font-size: 0.98rem; color: #B45309; }
+        .legal-prose p { margin-bottom: 0.75em; line-height: 1.65; color: #334155; }
+        .legal-prose ul, .legal-prose ol { margin-left: 1.35em; margin-bottom: 0.85em; color: #334155; }
+        .legal-prose ul { list-style-type: disc; }
+        .legal-prose ol { list-style-type: decimal; }
+        .legal-prose li { margin-bottom: 0.35em; line-height: 1.6; }
+        .legal-prose strong { color: #0F172A; font-weight: 600; }
+        .legal-prose blockquote {
+            border-left: 3px solid #D97706;
+            background: #FFFBEB;
+            padding: 0.6rem 0.9rem;
+            margin: 0.75rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+            font-style: italic;
+            color: #78350F;
+        }
+        .legal-prose code {
+            background: #F1F5F9;
+            padding: 0.15rem 0.35rem;
+            border-radius: 0.25rem;
+            font-size: 0.85em;
+            color: #0F172A;
+        }
+
+        /* Loading pulse animation */
+        @keyframes pulse-dot {
+            0%, 80%, 100% { transform: scale(0.75); opacity: 0.4; }
+            40% { transform: scale(1.1); opacity: 1; }
+        }
+        .typing-dot {
+            animation: pulse-dot 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+    </style>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 font-sans antialiased selection:bg-amber-200 selection:text-slate-900">
+
+    <!-- Toast Notification Container (Replaces alert()) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Mobile Header -->
+    <header class="lg:hidden bg-[#0F172A] text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-md">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow">
+                <i data-lucide="scale" class="w-4 h-4 text-white"></i>
+            </div>
+            <span class="font-display font-bold text-lg tracking-tight text-white">LexMind <span class="text-amber-400">AI</span></span>
+        </div>
+        <button id="mobile-menu-btn" class="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">
+            <i data-lucide="menu" class="w-6 h-6"></i>
+        </button>
+    </header>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+    <div class="flex min-h-screen">
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-72 bg-[#0F172A] text-slate-300 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200 ease-in-out border-r border-slate-800">
+            <div>
+                <!-- Brand Header -->
+                <div class="px-6 py-6 border-b border-slate-800/80 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shadow-lg shadow-amber-900/30 border border-amber-400/20">
+                            <i data-lucide="scale" class="w-5 h-5 text-white"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-display font-bold text-xl text-white tracking-tight leading-none">LexMind <span class="text-amber-400">AI</span></h1>
+                            <p class="text-[11px] uppercase tracking-widest text-slate-400 mt-1 font-medium">Chambers & Practice</p>
+                        </div>
+                    </div>
+                    <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="px-4 py-6 space-y-1.5">
+                    <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Practice Suite</p>
+                    
+                    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all bg-amber-600/15 text-amber-400 border border-amber-500/20">
+                        <i data-lucide="briefcase" class="w-4 h-4 shrink-0"></i>
+                        <span>Dashboard & Cases</span>
+                    </button>
+
+                    <button onclick="switchTab('research')" data-tab="research" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all border border-transparent">
+                        <i data-lucide="message-square-text" class="w-4 h-4 shrink-0"></i>
+                        <span>AI Legal Research & Chat</span>
+                    </button>
+
+                    <button onclick="switchTab('drafter')" data-tab="drafter" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all border border-transparent">
+                        <i data-lucide="file-signature" class="w-4 h-4 shrink-0"></i>
+                        <span>AI Document Drafter</span>
+                    </button>
+
+                    <button onclick="switchTab('analyzer')" data-tab="analyzer" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all border border-transparent">
+                        <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+                        <span>Case Analyzer & Risk</span>
+                    </button>
+                </nav>
+
+                <!-- Quick Active Context Pill in Sidebar -->
+                <div class="mx-4 mt-2 p-3.5 rounded-xl bg-slate-900/90 border border-slate-800">
+                    <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
+                        <span class="uppercase tracking-wider font-semibold text-[10px] text-amber-400">Active Matter Context</span>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    </div>
+                    <p id="sidebar-active-case" class="text-xs font-medium text-white truncate">CS (COMM) 412/2026</p>
+                    <p id="sidebar-active-client" class="text-[11px] text-slate-400 truncate mt-0.5">Apex Logistics vs. Zenith Infra</p>
+                </div>
+            </div>
+
+            <!-- Active Lawyer Profile Snippet -->
+            <div class="p-4 border-t border-slate-800/80 bg-slate-950/40">
+                <div class="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-800/50 transition cursor-default">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-600 to-amber-400 text-slate-950 font-serif font-bold flex items-center justify-center text-sm shadow">
+                        RS
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold text-white truncate">Adv. R. Sharma</p>
+                        <p class="text-xs text-amber-400/90 truncate">Senior Counsel • High Court</p>
+                    </div>
+                    <i data-lucide="award" class="w-4 h-4 text-amber-500 shrink-0" title="Verified Bar Enrollment"></i>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace Content -->
+        <main class="flex-1 min-w-0 flex flex-col">
+            <!-- Top Context & Breadcrumb Bar -->
+            <div class="bg-white border-b border-[#E2E8F0] px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sticky top-0 z-20">
+                <div>
+                    <h2 id="page-title" class="font-serif text-xl sm:text-2xl font-bold text-[#0F172A]">Dashboard & Active Matters</h2>
+                    <p id="page-subtitle" class="text-xs sm:text-sm text-slate-500 mt-0.5">Manage litigation dockets, hearings, and launch AI-assisted legal workflows.</p>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/80">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
+                        Gemini Legal Engine Ready
+                    </span>
+                    <button onclick="openNewCaseModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-[#0F172A] hover:bg-slate-800 text-white shadow-sm transition cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4 text-amber-400"></i>
+                        <span>Add New Case</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- VIEW 1: DASHBOARD & CASES -->
+            <section id="view-dashboard" class="p-6 max-w-7xl w-full mx-auto space-y-6">
+                <!-- Summary KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs hover:border-amber-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Cases</span>
+                            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-800 flex items-center justify-center">
+                                <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex items-baseline gap-2">
+                            <span id="kpi-active-cases" class="text-3xl font-serif font-bold text-[#0F172A]">5</span>
+                            <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">+2 this month</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1.5">Across High Court & Tribunals</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs hover:border-amber-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Upcoming Hearings</span>
+                            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                                <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex items-baseline gap-2">
+                            <span id="kpi-upcoming-hearings" class="text-3xl font-serif font-bold text-[#0F172A]">4</span>
+                            <span class="text-xs font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">Next: Tomorrow</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1.5">Cause list synced & alerted</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs hover:border-amber-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">AI Briefs Generated</span>
+                            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                                <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex items-baseline gap-2">
+                            <span id="kpi-ai-briefs" class="text-3xl font-serif font-bold text-[#0F172A]">28</span>
+                            <span class="text-xs font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full">99.4% citation check</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1.5">Pleadings, notices & memos</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs hover:border-amber-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Research Hours Saved</span>
+                            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="clock" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="mt-3 flex items-baseline gap-2">
+                            <span id="kpi-hours-saved" class="text-3xl font-serif font-bold text-[#0F172A]">42.5h</span>
+                            <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Billing efficiency</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1.5">Estimated drafting & precedent time</p>
+                    </div>
+                </div>
+
+                <!-- Filter & Search Bar for Matter Manager -->
+                <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                    <div class="p-5 border-b border-[#E2E8F0] flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="font-serif text-lg font-bold text-[#0F172A]">Active Litigation & Advisory Docket</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Select any matter to launch contextual AI research, drafting, or risk analysis.</p>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                            <div class="relative">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="case-search-input" oninput="renderCases()" placeholder="Search case no., client, court..." class="pl-9 pr-4 py-2 w-full sm:w-64 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
+                            </div>
+                            <select id="case-category-filter" onchange="renderCases()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
+                                <option value="ALL">All Practice Areas</option>
+                                <option value="Commercial Dispute">Commercial Dispute</option>
+                                <option value="Civil Litigation">Civil Litigation</option>
+                                <option value="Criminal Bail">Criminal Bail</option>
+                                <option value="IP Infringement">IP Infringement</option>
+                                <option value="Arbitration">Arbitration</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Responsive Table / Cards Wrapper -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50/80 border-b border-[#E2E8F0] text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
+                                    <th class="py-3.5 px-5">Case Number & Title</th>
+                                    <th class="py-3.5 px-4">Practice Area</th>
+                                    <th class="py-3.5 px-4">Court / Jurisdiction</th>
+                                    <th class="py-3.5 px-4">Next Hearing</th>
+                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-5 text-right">AI Workspace</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cases-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Populated via JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: AI LEGAL RESEARCH & CHAT -->
+            <section id="view-research" class="hidden p-6 max-w-7xl w-full mx-auto flex-1 flex flex-col gap-5">
+                <!-- Case Context Selector Banner -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-[#E2E8F0] shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-start sm:items-center gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+                            <i data-lucide="book-open-check" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <label for="research-case-select" class="block text-xs font-semibold uppercase tracking-wider text-slate-500">Active Case Context Grounding</label>
+                            <select id="research-case-select" onchange="onSelectResearchCase(this.value)" class="mt-1 font-serif font-bold text-base text-[#0F172A] bg-transparent border-b border-dashed border-amber-500 focus:outline-none cursor-pointer pr-4">
+                                <!-- Populated dynamically -->
+                            </select>
+                        </div>
+                    </div>
+                    <div id="research-case-summary-pill" class="text-xs text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2.5 max-w-xl">
+                        <!-- Dynamic case brief snippet -->
+                    </div>
+                </div>
+
+                <!-- Main Chat & Research Container -->
+                <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs flex flex-col flex-1 min-h-[540px] overflow-hidden">
+                    <!-- Professional Legal Disclaimer Banner -->
+                    <div class="bg-amber-50/90 border-b border-amber-200/80 px-5 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-900">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                            <span><strong>Counsel Advisory:</strong> AI-assisted research & statutory analysis are for preparatory use. Independently verify all case citations and ratios before filing or court submissions.</span>
+                        </div>
+                        <button onclick="clearChatHistory()" class="text-amber-800 hover:text-amber-950 underline font-medium shrink-0 cursor-pointer">Clear Session</button>
+                    </div>
+
+                    <!-- Chat Messages Scroll Area -->
+                    <div id="chat-messages" class="flex-1 p-5 sm:p-6 overflow-y-auto space-y-5 bg-[#F8FAFC]/50">
+                        <!-- Initial Welcome Assistant Message -->
+                        <div class="flex items-start gap-3.5 max-w-4xl">
+                            <div class="w-9 h-9 rounded-xl bg-[#0F172A] text-amber-400 flex items-center justify-center shrink-0 shadow-xs mt-0.5">
+                                <i data-lucide="scale" class="w-4 h-4"></i>
+                            </div>
+                            <div class="bg-white border border-[#E2E8F0] rounded-2xl rounded-tl-none p-4 sm:p-5 shadow-xs legal-prose text-sm">
+                                <p class="font-serif font-bold text-[#0F172A] text-base mb-1">LexMind Senior Research Counsel</p>
+                                <p>Good day, Counsel. I have loaded the pleadings, jurisdiction, and factual matrix for your selected matter. Select a strategic prompt below or enter a specific legal query regarding statutory provisions, evidentiary burdens, or precedent synthesis.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick-Prompt Chips & Input Bar -->
+                    <div class="p-4 bg-white border-t border-[#E2E8F0] space-y-3">
+                        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 mr-1">Quick Prompts:</span>
+                            <button onclick="triggerQuickPrompt('Find relevant precedents & statutes applicable to the facts and jurisdiction of this case. Structure with Citation, Ratio Decidendi, and Applicability.')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 text-slate-700 border border-slate-200 transition shrink-0 cursor-pointer">
+                                Find relevant precedents & statutes
+                            </button>
+                            <button onclick="triggerQuickPrompt('Generate anticipated counter-arguments from opposing counsel and provide rebuttal authorities for each.')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 text-slate-700 border border-slate-200 transition shrink-0 cursor-pointer">
+                                Generate counter-arguments
+                            </button>
+                            <button onclick="triggerQuickPrompt('Summarize a comprehensive litigation & hearing strategy, including interim relief and procedural milestones.')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 text-slate-700 border border-slate-200 transition shrink-0 cursor-pointer">
+                                Summarize case strategy
+                            </button>
+                            <button onclick="triggerQuickPrompt('Draft targeted cross-examination questions for the opposing key witness to expose factual contradictions.')" class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 text-slate-700 border border-slate-200 transition shrink-0 cursor-pointer">
+                                Draft cross-examination questions
+                            </button>
+                        </div>
+
+                        <form id="research-chat-form" onsubmit="handleResearchSubmit(event)" class="flex items-end gap-3">
+                            <textarea id="research-input" rows="2" placeholder="Ask a legal question, cite a section, or request argument framing..." class="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 resize-none"></textarea>
+                            <button type="submit" id="research-send-btn" class="px-5 py-3 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white font-semibold text-sm flex items-center gap-2 shadow-sm transition cursor-pointer shrink-0">
+                                <span>Research</span>
+                                <i data-lucide="send" class="w-4 h-4 text-amber-400"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 3: AI DOCUMENT DRAFTER -->
+            <section id="view-drafter" class="hidden p-6 max-w-7xl w-full mx-auto">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Left Controls Form (5 cols) -->
+                    <div class="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-xs space-y-4 h-fit">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                            <div>
+                                <h3 class="font-serif text-lg font-bold text-[#0F172A]">Pleading & Instrument Parameters</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Configure template and party particulars.</p>
+                            </div>
+                            <button onclick="autoFillDrafterFromActiveCase()" class="text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5">
+                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                                Auto-fill Case
+                            </button>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Document Template</label>
+                            <select id="draft-template" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm bg-white font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
+                                <option value="Legal Notice (Demand & Breach of Contract)">Legal Notice (Demand & Breach)</option>
+                                <option value="Regular / Anticipatory Bail Application">Bail Application (Sec. 482 / 483 BNSS)</option>
+                                <option value="Mutual Non-Disclosure Agreement (NDA)">Non-Disclosure Agreement (NDA)</option>
+                                <option value="Written Statement / Reply to Plaint">Written Statement / Reply to Plaint</option>
+                                <option value="Senior Counsel Case Brief & Opinion">Case Brief Summary & Legal Opinion</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Party Names (Petitioner / Plaintiff vs. Respondent)</label>
+                            <input type="text" id="draft-parties" placeholder="e.g., M/s Apex Logistics Pvt. Ltd. vs. Zenith Infra Corp." class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Governing Law & Court / Jurisdiction</label>
+                            <input type="text" id="draft-jurisdiction" placeholder="e.g., Commercial Court, High Court of Delhi | Indian Contract Act, 1872" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">Key Facts, Dates & Relief Sought</label>
+                            <textarea id="draft-facts" rows="6" placeholder="Detail chronological events, agreement dates, default amounts, notice periods, and exact prayer/relief sought..." class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600"></textarea>
+                        </div>
+
+                        <button onclick="generateLegalDraft()" id="generate-draft-btn" class="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-[#0F172A] to-slate-800 hover:from-slate-800 hover:to-slate-900 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+                            <span>Generate Legal Draft with AI</span>
+                        </button>
+                    </div>
+
+                    <!-- Right Legal Document Preview Pane (7 cols) -->
+                    <div class="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-xs flex flex-col min-h-[600px] overflow-hidden">
+                        <div class="px-5 py-3.5 bg-slate-50 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="scroll-text" class="w-4 h-4 text-amber-700"></i>
+                                <span class="font-serif font-bold text-sm text-[#0F172A]">Formal Legal Draft Output</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="copyDraftToClipboard()" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+                                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                    <span>Copy Text</span>
+                                </button>
+                                <button onclick="downloadDraftTxt()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-1.5 transition cursor-pointer shadow-xs">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                    <span>Download Draft (.txt)</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Document Canvas -->
+                        <div id="draft-output-container" class="flex-1 p-6 sm:p-8 overflow-y-auto bg-[#FFFEFA]">
+                            <div id="draft-empty-state" class="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto py-12">
+                                <div class="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200/70 flex items-center justify-center text-amber-700 mb-4">
+                                    <i data-lucide="file-text" class="w-7 h-7"></i>
+                                </div>
+                                <h4 class="font-serif font-bold text-lg text-[#0F172A]">Ready to Draft Instrument</h4>
+                                <p class="text-xs text-slate-500 mt-2 leading-relaxed">Select a pleading or contract template on the left, populate the factual matrix (or click <strong>Auto-fill Case</strong>), and generate a court-ready draft complete with cause titles, numbered paragraphs, and verification clauses.</p>
+                            </div>
+                            <div id="draft-rendered-content" class="hidden legal-prose text-sm"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 4: CASE ANALYZER & RISK ASSESSMENT -->
+            <section id="view-analyzer" class="hidden p-6 max-w-7xl w-full mx-auto space-y-6">
+                <div class="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="font-serif text-lg font-bold text-[#0F172A]">Evidentiary & Clause Risk Diagnostics</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Paste raw FIR text, contract clauses, witness statements, or case notes for structured AI extraction.</p>
+                        </div>
+                        <button onclick="loadSampleAnalyzerText()" class="text-xs font-semibold text-indigo-700 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg transition cursor-pointer self-start sm:self-auto">
+                            Load Sample Commercial Clause & Dispute Note
+                        </button>
+                    </div>
+
+                    <textarea id="analyzer-raw-input" rows="6" placeholder="Paste raw FIR narrative, disputed indemnity/arbitration clause, deposition notes, or pleadings here..." class="w-full rounded-xl border border-slate-200 p-4 text-sm font-sans focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-600 bg-slate-50/50"></textarea>
+
+                    <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <span class="text-xs text-slate-400 flex items-center gap-1.5">
+                            <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-500"></i>
+                            Confidential Counsel Analysis • Extracts Entities, Vulnerabilities, Checklists & Strategy
+                        </span>
+                        <button onclick="analyzeCaseWithAI()" id="analyze-btn" class="px-6 py-2.5 rounded-xl bg-[#0F172A] hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer">
+                            <i data-lucide="scan-search" class="w-4 h-4 text-amber-400"></i>
+                            <span>Analyze with AI</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Structured 4-Quadrant Analysis Output -->
+                <div id="analyzer-loading" class="hidden bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-50 text-amber-800 text-xs font-semibold border border-amber-200 mb-3">
+                        <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                        <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                        <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                        <span>Conducting Deep Legal & Procedural Audit...</span>
+                    </div>
+                    <p class="text-xs text-slate-500">Extracting chronology, statutory vulnerabilities, and compliance milestones.</p>
+                </div>
+
+                <div id="analyzer-results-grid" class="hidden grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <!-- Quadrant 1: Key Entities & Dates -->
+                    <div class="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-xs">
+                        <div class="flex items-center gap-2.5 pb-3 mb-3 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center">
+                                <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                            </div>
+                            <h4 class="font-serif font-bold text-base text-[#0F172A]">Key Entities & Chronology</h4>
+                        </div>
+                        <div id="res-entities" class="legal-prose text-sm"></div>
+                    </div>
+
+                    <!-- Quadrant 2: Strengths & Vulnerabilities -->
+                    <div class="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-xs">
+                        <div class="flex items-center gap-2.5 pb-3 mb-3 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                                <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                            </div>
+                            <h4 class="font-serif font-bold text-base text-[#0F172A]">Strengths & Vulnerabilities</h4>
+                        </div>
+                        <div id="res-risks" class="legal-prose text-sm"></div>
+                    </div>
+
+                    <!-- Quadrant 3: Procedural Checklist -->
+                    <div class="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-xs">
+                        <div class="flex items-center gap-2.5 pb-3 mb-3 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                                <i data-lucide="list-checks" class="w-4 h-4"></i>
+                            </div>
+                            <h4 class="font-serif font-bold text-base text-[#0F172A]">Procedural & Limitation Checklist</h4>
+                        </div>
+                        <div id="res-checklist" class="legal-prose text-sm"></div>
+                    </div>
+
+                    <!-- Quadrant 4: Strategic Recommendations -->
+                    <div class="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-xs">
+                        <div class="flex items-center gap-2.5 pb-3 mb-3 border-b border-slate-100">
+                            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                                <i data-lucide="compass" class="w-4 h-4"></i>
+                            </div>
+                            <h4 class="font-serif font-bold text-base text-[#0F172A]">Strategic Counsel Recommendations</h4>
+                        </div>
+                        <div id="res-strategy" class="legal-prose text-sm"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal: + Add New Case -->
+    <div id="new-case-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 bg-[#0F172A] text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="folder-plus" class="w-5 h-5 text-amber-400"></i>
+                    <h3 class="font-serif font-bold text-lg">Register New Matter in Docket</h3>
+                </div>
+                <button onclick="closeNewCaseModal()" class="text-slate-400 hover:text-white transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="new-case-form" onsubmit="handleAddNewCase(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Case / Diary Number *</label>
+                        <input type="text" id="modal-case-no" required placeholder="e.g., WP (C) 1084/2026" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:border-amber-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Practice Area *</label>
+                        <select id="modal-case-category" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm bg-white focus:outline-none focus:border-amber-600">
+                            <option value="Commercial Dispute">Commercial Dispute</option>
+                            <option value="Civil Litigation">Civil Litigation</option>
+                            <option value="Criminal Bail">Criminal Bail</option>
+                            <option value="IP Infringement">IP Infringement</option>
+                            <option value="Arbitration">Arbitration</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Client & Opposing Party Title *</label>
+                    <input type="text" id="modal-case-client" required placeholder="e.g., Meridian Tech Ltd. vs. State & Anr." class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:border-amber-600">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Court / Forum *</label>
+                        <input type="text" id="modal-case-court" required placeholder="e.g., High Court of Rajasthan" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:border-amber-600">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Next Hearing Date *</label>
+                        <input type="date" id="modal-case-date" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:border-amber-600">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Brief Case Facts & Statutory Context *</label>
+                    <textarea id="modal-case-facts" rows="3" required placeholder="Summarize core dispute, relevant sections/acts, and relief sought so AI can assist..." class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:outline-none focus:border-amber-600"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeNewCaseModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-[#0F172A] hover:bg-slate-800 text-white shadow-sm transition cursor-pointer">Add Matter to Docket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. STATE & INITIAL DATA (Sample Legal Matters)
+        // =========================================================================
+        let casesData = [
+            {
+                id: 'case-1',
+                caseNumber: 'CS (COMM) 412/2026',
+                clientTitle: 'Apex Logistics Pvt. Ltd. vs. Zenith Infra Corp.',
+                category: 'Commercial Dispute',
+                court: 'Commercial Court, High Court',
+                nextHearing: '2026-12-08',
+                status: 'Urgent Hearing',
+                facts: 'Suit for recovery of INR 4.85 Crores arising out of breach of Master Supply & Logistics Agreement dated 14.03.2025. Respondent wrongfully invoked force majeure and withheld milestone invoices despite certified delivery receipts. Seeking interim attachment under Order XXXVIII Rule 5 CPC.'
+            },
+            {
+                id: 'case-2',
+                caseNumber: 'CRL.M.C. 889/2026',
+                clientTitle: 'Vikramaditya Singh vs. State (EOW)',
+                category: 'Criminal Bail',
+                court: 'Sessions & High Court Bench',
+                nextHearing: '2026-12-10',
+                status: 'Arguments',
+                facts: 'Application for Anticipatory Bail under Section 482 BNSS in FIR alleging commercial misrepresentation. Dispute is purely civil in nature arising from a shareholder exit agreement; applicant has joined investigation thrice and documentary evidence is already seized.'
+            },
+            {
+                id: 'case-3',
+                caseNumber: 'CS (OS) 194/2025',
+                clientTitle: 'Mehta Heritage Estates vs. Urban Developers Ltd.',
+                category: 'Civil Litigation',
+                court: 'District & Sessions Judge (Civil)',
+                nextHearing: '2026-12-15',
+                status: 'Evidence Stage',
+                facts: 'Suit for Specific Performance and Permanent Injunction regarding Joint Development Agreement of a 4-acre commercial parcel. Defendant attempting third-party alienation despite receiving 60% earnest consideration.'
+            },
+            {
+                id: 'case-4',
+                caseNumber: 'CS (COMM-IP) 77/2026',
+                clientTitle: 'Veda Botanics Inc. vs. Nova Herbals Pvt. Ltd.',
+                category: 'IP Infringement',
+                court: 'IP Division, High Court',
+                nextHearing: '2026-12-18',
+                status: 'Injunction Granted',
+                facts: 'Action for Trademark Infringement and Passing Off of registered mark "VEDAPURE". Defendant adopted deceptively similar trade dress and phonetic mark "VEDAPUR" for identical ayurvedic formulations. Ex-parte ad-interim injunction operating.'
+            },
+            {
+                id: 'case-5',
+                caseNumber: 'ARB.P. 305/2026',
+                clientTitle: 'Solis Renewables vs. GridCore Power Transmission',
+                category: 'Arbitration',
+                court: 'Arbitral Tribunal (Sec. 11)',
+                nextHearing: '2026-12-22',
+                status: 'Pleadings Complete',
+                facts: 'Arbitration claim under Section 23 of Arbitration & Conciliation Act, 1996 claiming liquidated damages and escalation costs for 110-day delay in sub-station commissioning attributable to Respondent right-of-way defaults.'
+            }
+        ];
+
+        let activeCaseId = casesData[0].id;
+        let briefsGeneratedCount = 28;
+        let lastGeneratedDraftPlainText = "";
+
+        // Gemini API Configuration (Runtime provides key automatically when empty string)
+        const apiKey = "";
+        const GEMINI_MODEL = "gemini-3-flash-preview";
+
+        // =========================================================================
+        // 2. GEMINI API HELPER WITH EXPONENTIAL BACKOFF
+        // =========================================================================
+        async function callGeminiAPI({ userPrompt, systemInstruction, responseSchema = null }) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: userPrompt }] }],
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                }
+            };
+
+            if (responseSchema) {
+                payload.generationConfig = {
+                    responseMimeType: "application/json",
+                    responseSchema: responseSchema
+                };
+            }
+
+            const delays = [1000, 2000, 4000, 8000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const data = await response.json();
+                    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) {
+                        throw new Error("Empty response from Gemini model.");
+                    }
+                    return text;
+                } catch (err) {
+                    if (attempt === delays.length) {
+                        throw err;
+                    }
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+        }
+
+        // =========================================================================
+        // 3. UI NAVIGATION & NOTIFICATIONS
+        // =========================================================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-[#0F172A] text-white border-slate-700',
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                warning: 'bg-amber-800 text-white border-amber-600'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${type === 'success' ? 'check-circle-2' : 'info'}" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        const tabMetadata = {
+            dashboard: {
+                title: 'Dashboard & Active Matters',
+                subtitle: 'Manage litigation dockets, hearings, and launch AI-assisted legal workflows.'
+            },
+            research: {
+                title: 'AI Legal Research & Case Assistant',
+                subtitle: 'Grounded statutory analysis, precedent synthesis, and counter-argument preparation.'
+            },
+            drafter: {
+                title: 'AI Legal Document Drafter',
+                subtitle: 'Generate structured pleadings, notices, and commercial agreements with formal clauses.'
+            },
+            analyzer: {
+                title: 'Case Analyzer & Risk Diagnostics',
+                subtitle: 'Extract entities, audit evidentiary vulnerabilities, and map procedural checklists.'
+            }
+        };
+
+        function switchTab(tabKey) {
+            // Hide all views
+            ['dashboard', 'research', 'drafter', 'analyzer'].forEach(key => {
+                document.getElementById(`view-${key}`).classList.add('hidden');
+            });
+            // Show active view
+            document.getElementById(`view-${tabKey}`).classList.remove('hidden');
+
+            // Update navigation button styling
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isSelected = btn.getAttribute('data-tab') === tabKey;
+                if (isSelected) {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-all bg-amber-600/15 text-amber-400 border border-amber-500/20';
+                } else {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-all border border-transparent';
+                }
+            });
+
+            // Update header titles
+            document.getElementById('page-title').textContent = tabMetadata[tabKey].title;
+            document.getElementById('page-subtitle').textContent = tabMetadata[tabKey].subtitle;
+
+            // Close mobile sidebar if open
+            closeMobileSidebar();
+        }
+
+        // Mobile sidebar controls
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+            sidebar.classList.remove('-translate-x-full');
+            backdrop.classList.remove('hidden');
+        });
+        function closeMobileSidebar() {
+            sidebar.classList.add('-translate-x-full');
+            backdrop.classList.add('hidden');
+        }
+        document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+        backdrop.addEventListener('click', closeMobileSidebar);
+
+        // =========================================================================
+        // 4. DASHBOARD & MATTER MANAGER LOGIC
+        // =========================================================================
+        function getActiveCase() {
+            return casesData.find(c => c.id === activeCaseId) || casesData[0];
+        }
+
+        function updateActiveCaseContextUI() {
+            const current = getActiveCase();
+            if (!current) return;
+
+            // Sidebar active card
+            document.getElementById('sidebar-active-case').textContent = current.caseNumber;
+            document.getElementById('sidebar-active-client').textContent = current.clientTitle;
+
+            // Research dropdown & summary pill
+            const selectEl = document.getElementById('research-case-select');
+            if (selectEl) {
+                selectEl.innerHTML = casesData.map(c => 
+                    `<option value="${c.id}" ${c.id === activeCaseId ? 'selected' : ''}>${c.caseNumber} — ${c.clientTitle}</option>`
+                ).join('');
+            }
+            const pillEl = document.getElementById('research-case-summary-pill');
+            if (pillEl) {
+                pillEl.innerHTML = `<strong class="text-slate-800">${current.court}</strong> (${current.category}): ${current.facts}`;
+            }
+
+            // Update KPI counts
+            document.getElementById('kpi-active-cases').textContent = casesData.length;
+            document.getElementById('kpi-ai-briefs').textContent = briefsGeneratedCount;
+        }
+
+        function getStatusBadgeHTML(status) {
+            const map = {
+                'Urgent Hearing': 'bg-rose-50 text-rose-700 border-rose-200',
+                'Arguments': 'bg-amber-50 text-amber-800 border-amber-200',
+                'Evidence Stage': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                'Injunction Granted': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'Pleadings Complete': 'bg-slate-100 text-slate-700 border-slate-200'
+            };
+            const cls = map[status] || 'bg-amber-50 text-amber-800 border-amber-200';
+            return `<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${cls}">${status}</span>`;
+        }
+
+        function renderCases() {
+            const searchQuery = document.getElementById('case-search-input').value.toLowerCase().trim();
+            const categoryFilter = document.getElementById('case-category-filter').value;
+            const tbody = document.getElementById('cases-table-body');
+
+            const filtered = casesData.filter(item => {
+                const matchesCategory = categoryFilter === 'ALL' || item.category === categoryFilter;
+                const matchesSearch = !searchQuery || 
+                    item.caseNumber.toLowerCase().includes(searchQuery) ||
+                    item.clientTitle.toLowerCase().includes(searchQuery) ||
+                    item.court.toLowerCase().includes(searchQuery);
+                return matchesCategory && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                            No matters match your filter criteria. Click <strong>+ Add New Case</strong> to register a new file.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(item => `
+                <tr class="hover:bg-slate-50/90 transition group">
+                    <td class="py-4 px-5">
+                        <div class="font-mono text-xs font-semibold text-amber-700">${item.caseNumber}</div>
+                        <div class="font-serif font-bold text-slate-900 mt-0.5">${item.clientTitle}</div>
+                        <div class="text-xs text-slate-500 line-clamp-1 mt-0.5 max-w-md">${item.facts}</div>
+                    </td>
+                    <td class="py-4 px-4 whitespace-nowrap">
+                        <span class="text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">${item.category}</span>
+                    </td>
+                    <td class="py-4 px-4 text-xs text-slate-600 font-medium">
+                        ${item.court}
+                    </td>
+                    <td class="py-4 px-4 whitespace-nowrap text-xs font-semibold text-slate-800">
+                        <div class="flex items-center gap-1.5">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-600"></i>
+                            <span>${item.nextHearing}</span>
+                        </div>
+                    </td>
+                    <td class="py-4 px-4 whitespace-nowrap">
+                        ${getStatusBadgeHTML(item.status)}
+                    </td>
+                    <td class="py-4 px-5 whitespace-nowrap text-right">
+                        <button onclick="openCaseInAIWorkspace('${item.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 hover:border-amber-600 transition cursor-pointer shadow-2xs">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>Open in AI Workspace</span>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function openCaseInAIWorkspace(caseId) {
+            activeCaseId = caseId;
+            updateActiveCaseContextUI();
+            switchTab('research');
+            const selected = getActiveCase();
+            showToast(`Loaded ${selected.caseNumber} into AI Research Workspace`, 'success');
+        }
+
+        // Modal Handlers
+        function openNewCaseModal() {
+            const modal = document.getElementById('new-case-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeNewCaseModal() {
+            const modal = document.getElementById('new-case-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleAddNewCase(e) {
+            e.preventDefault();
+            const newMatter = {
+                id: 'case-' + Date.now(),
+                caseNumber: document.getElementById('modal-case-no').value.trim(),
+                category: document.getElementById('modal-case-category').value,
+                clientTitle: document.getElementById('modal-case-client').value.trim(),
+                court: document.getElementById('modal-case-court').value.trim(),
+                nextHearing: document.getElementById('modal-case-date').value,
+                status: 'Urgent Hearing',
+                facts: document.getElementById('modal-case-facts').value.trim()
+            };
+
+            casesData.unshift(newMatter);
+            activeCaseId = newMatter.id;
+            renderCases();
+            updateActiveCaseContextUI();
+            document.getElementById('new-case-form').reset();
+            closeNewCaseModal();
+            showToast(`Registered ${newMatter.caseNumber} in active docket`, 'success');
+        }
+
+        // =========================================================================
+        // 5. AI LEGAL RESEARCH & CASE ASSISTANT (GEMINI API)
+        // =========================================================================
+        function onSelectResearchCase(caseId) {
+            activeCaseId = caseId;
+            updateActiveCaseContextUI();
+            const c = getActiveCase();
+            appendChatMessage('assistant', `**Context Switched:** Now referencing **${c.caseNumber}** (*${c.clientTitle}*) before the **${c.court}**.\n\n**Factual Matrix:** ${c.facts}`);
+        }
+
+        function appendChatMessage(role, markdownText) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+
+            if (role === 'user') {
+                wrapper.className = 'flex items-start justify-end gap-3 max-w-4xl ml-auto';
+                wrapper.innerHTML = `
+                    <div class="bg-[#0F172A] text-white rounded-2xl rounded-tr-none px-4 py-3.5 shadow-xs text-sm leading-relaxed">
+                        ${escapeHtml(markdownText)}
+                    </div>
+                    <div class="w-9 h-9 rounded-xl bg-amber-600 text-white font-serif font-bold flex items-center justify-center shrink-0 text-xs shadow-xs mt-0.5">
+                        RS
+                    </div>
+                `;
+            } else {
+                wrapper.className = 'flex items-start gap-3.5 max-w-4xl';
+                wrapper.innerHTML = `
+                    <div class="w-9 h-9 rounded-xl bg-[#0F172A] text-amber-400 flex items-center justify-center shrink-0 shadow-xs mt-0.5">
+                        <i data-lucide="scale" class="w-4 h-4"></i>
+                    </div>
+                    <div class="bg-white border border-[#E2E8F0] rounded-2xl rounded-tl-none p-4 sm:p-5 shadow-xs legal-prose text-sm flex-1 overflow-x-auto">
+                        ${marked.parse(markdownText)}
+                    </div>
+                `;
+            }
+
+            container.appendChild(wrapper);
+            lucide.createIcons();
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendTypingIndicator() {
+            const container = document.getElementById('chat-messages');
+            const indicator = document.createElement('div');
+            indicator.id = 'chat-typing-indicator';
+            indicator.className = 'flex items-start gap-3.5 max-w-4xl';
+            indicator.innerHTML = `
+                <div class="w-9 h-9 rounded-xl bg-[#0F172A] text-amber-400 flex items-center justify-center shrink-0 shadow-xs">
+                    <i data-lucide="scale" class="w-4 h-4"></i>
+                </div>
+                <div class="bg-white border border-[#E2E8F0] rounded-2xl rounded-tl-none px-5 py-4 shadow-xs flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                    <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                    <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                    <span class="text-xs text-slate-500 font-medium ml-1">Reviewing statutes & precedents...</span>
+                </div>
+            `;
+            container.appendChild(indicator);
+            lucide.createIcons();
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('chat-typing-indicator');
+            if (el) el.remove();
+        }
+
+        function triggerQuickPrompt(promptText) {
+            document.getElementById('research-input').value = promptText;
+            handleResearchSubmit(new Event('submit'));
+        }
+
+        async function handleResearchSubmit(e) {
+            e.preventDefault();
+            const inputEl = document.getElementById('research-input');
+            const sendBtn = document.getElementById('research-send-btn');
+            const query = inputEl.value.trim();
+            if (!query) return;
+
+            const currentCase = getActiveCase();
+            inputEl.value = '';
+            sendBtn.disabled = true;
+            sendBtn.classList.add('opacity-60');
+
+            appendChatMessage('user', query);
+            appendTypingIndicator();
+
+            const systemPrompt = `You are LexMind AI, an authoritative Senior Legal Research Counsel assisting a practicing advocate.
+Analyze the query strictly within the context of the active case:
+- Case Number: ${currentCase.caseNumber}
+- Parties: ${currentCase.clientTitle}
+- Practice Area: ${currentCase.category}
+- Forum/Jurisdiction: ${currentCase.court}
+- Case Facts: ${currentCase.facts}
+
+Guidelines:
+1. Use formal, authoritative legal terminology.
+2. Structure responses cleanly using Markdown headings, bullet points, statutory provisions, and judicial principles.
+3. Explicitly note where citations should be verified against official law reporters.`;
+
+            try {
+                const aiResponse = await callGeminiAPI({
+                    userPrompt: query,
+                    systemInstruction: systemPrompt
+                });
+                removeTypingIndicator();
+                appendChatMessage('assistant', aiResponse);
+            } catch (error) {
+                removeTypingIndicator();
+                appendChatMessage('assistant', `**Research Engine Notice:** Unable to complete the request due to a network interruption. Please retry your query.`);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.classList.remove('opacity-60');
+            }
+        }
+
+        function clearChatHistory() {
+            const container = document.getElementById('chat-messages');
+            container.innerHTML = '';
+            appendChatMessage('assistant', 'Session cleared. Ready for new legal research queries on your selected matter.');
+        }
+
+        // =========================================================================
+        // 6. AI DOCUMENT DRAFTER & CLAUSE REVIEWER (GEMINI API)
+        // =========================================================================
+        function autoFillDrafterFromActiveCase() {
+            const c = getActiveCase();
+            document.getElementById('draft-parties').value = c.clientTitle;
+            document.getElementById('draft-jurisdiction').value = `${c.court} | Applicable Substantive & Procedural Laws (${c.category})`;
+            document.getElementById('draft-facts').value = c.facts;
+            showToast(`Populated drafter with ${c.caseNumber} details`, 'success');
+        }
+
+        async function generateLegalDraft() {
+            const template = document.getElementById('draft-template').value;
+            const parties = document.getElementById('draft-parties').value.trim();
+            const jurisdiction = document.getElementById('draft-jurisdiction').value.trim();
+            const facts = document.getElementById('draft-facts').value.trim();
+
+            if (!parties || !facts) {
+                showToast('Please enter Party Names and Key Facts (or click Auto-fill Case).', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('generate-draft-btn');
+            const emptyState = document.getElementById('draft-empty-state');
+            const renderedContent = document.getElementById('draft-rendered-content');
+
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin text-amber-400"></i><span>Drafting Legal Instrument...</span>`;
+            lucide.createIcons();
+
+            emptyState.classList.add('hidden');
+            renderedContent.classList.remove('hidden');
+            renderedContent.innerHTML = `
+                <div class="py-16 text-center space-y-3">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-50 text-amber-800 text-xs font-semibold border border-amber-200">
+                        <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                        <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                        <span class="w-2 h-2 rounded-full bg-amber-600 typing-dot"></span>
+                        <span>Drafting ${template}...</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Structuring formal cause title, operative recitals, and verification clauses.</p>
+                </div>
+            `;
+
+            const systemInstruction = `You are a Senior Drafting Counsel. Produce a complete, authoritative, formal legal document ready for advocate review.
+Include:
+1. Formal Cause Title / Header & Jurisdiction block.
+2. Proper legal recitals / "MOST RESPECTFULLY SHOWETH" or operative contractual definitions.
+3. Numbered substantive paragraphs setting out facts, legal grounds, and statutory compliance.
+4. Formal Prayer / Relief Clause or Execution Block.
+5. Advocate signature block (Adv. R. Sharma, Senior Counsel) and Deponent/Party Verification block.`;
+
+            const userPrompt = `Draft a formal ${template}.
+- Parties: ${parties}
+- Court / Governing Law & Jurisdiction: ${jurisdiction || 'Competent Civil/Commercial Jurisdiction'}
+- Key Facts & Relief Sought: ${facts}`;
+
+            try {
+                const draftMarkdown = await callGeminiAPI({
+                    userPrompt,
+                    systemInstruction
+                });
+                lastGeneratedDraftPlainText = draftMarkdown.replace(/[#*`]/g, '');
+                renderedContent.innerHTML = marked.parse(draftMarkdown);
+                briefsGeneratedCount++;
+                updateActiveCaseContextUI();
+                showToast('Legal draft generated successfully', 'success');
+            } catch (err) {
+                renderedContent.innerHTML = `<p class="text-rose-600 font-medium">Error generating legal draft. Please verify connectivity and try again.</p>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i><span>Generate Legal Draft with AI</span>`;
+                lucide.createIcons();
+            }
+        }
+
+        function copyDraftToClipboard() {
+            if (!lastGeneratedDraftPlainText) {
+                showToast('Generate a legal draft first before copying.', 'warning');
+                return;
+            }
+            const textarea = document.createElement('textarea');
+            textarea.value = lastGeneratedDraftPlainText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Draft copied to clipboard', 'success');
+        }
+
+        function downloadDraftTxt() {
+            if (!lastGeneratedDraftPlainText) {
+                showToast('Generate a legal draft first before downloading.', 'warning');
+                return;
+            }
+            const templateName = document.getElementById('draft-template').value.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+            const blob = new Blob([lastGeneratedDraftPlainText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `LexMind_${templateName}_${new Date().toISOString().slice(0,10)}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Downloaded legal draft (.txt)', 'success');
+        }
+
+        // =========================================================================
+        // 7. CASE ANALYZER & RISK ASSESSMENT (GEMINI STRUCTURED JSON)
+        // =========================================================================
+        function loadSampleAnalyzerText() {
+            document.getElementById('analyzer-raw-input').value = `CLAUSE 18.4 (INDEMNITY & LIMITATION OF LIABILITY) & DISPUTE NOTE:
+Executed on 12th January 2025 between Meridian Cloud Systems Pvt. Ltd. ("Vendor") and Sterling FinCorp Ltd. ("Client"). Clause 18.4 states: "Vendor shall indemnify Client against all direct, indirect, consequential, and reputational losses without any monetary cap, whereas Client's aggregate liability shall not exceed INR 5,00,000. Any dispute shall be referred to a Sole Arbitrator appointed exclusively by the Managing Director of Client within 15 days of notice, seated at Mumbai."
+Case Note: On 18th October 2026, Client terminated the MSA alleging a 6-hour server latency window and withheld INR 1.40 Crores in unpaid Q3 invoices, threatening to invoke the unilateral arbitrator clause next week.`;
+            showToast('Loaded sample contract clause & dispute note', 'info');
+        }
+
+        async function analyzeCaseWithAI() {
+            const rawText = document.getElementById('analyzer-raw-input').value.trim();
+            if (!rawText) {
+                showToast('Paste case notes, FIR text, or contract clauses to analyze.', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('analyze-btn');
+            const loadingEl = document.getElementById('analyzer-loading');
+            const resultsGrid = document.getElementById('analyzer-results-grid');
+
+            btn.disabled = true;
+            loadingEl.classList.remove('hidden');
+            resultsGrid.classList.add('hidden');
+
+            const schema = {
+                type: "OBJECT",
+                properties: {
+                    entitiesAndDates: {
+                        type: "STRING",
+                        description: "Markdown bullet list of key parties, dates, monetary values, and forums extracted from the text."
+                    },
+                    strengthsAndVulnerabilities: {
+                        type: "STRING",
+                        description: "Markdown bullet list categorizing legal strengths, statutory invalidities (e.g., unilateral arbitrator appointment), and evidentiary vulnerabilities."
+                    },
+                    proceduralChecklist: {
+                        type: "STRING",
+                        description: "Markdown numbered checklist of immediate procedural filings, limitation periods, and statutory notices."
+                    },
+                    strategicRecommendations: {
+                        type: "STRING",
+                        description: "Markdown bullet points with actionable litigation or negotiation recommendations for Senior Counsel."
+                    }
+                },
+                required: ["entitiesAndDates", "strengthsAndVulnerabilities", "proceduralChecklist", "strategicRecommendations"]
+            };
+
+            const systemInstruction = `You are a Senior Litigation & Risk Audit Partner. Analyze the provided legal text and return a rigorous, structured JSON assessment using concise Markdown formatting inside each field.`;
+
+            try {
+                const jsonString = await callGeminiAPI({
+                    userPrompt: `Perform a comprehensive legal risk & procedural analysis on the following text:\n\n${rawText}`,
+                    systemInstruction,
+                    responseSchema: schema
+                });
+
+                const parsed = JSON.parse(jsonString);
+                document.getElementById('res-entities').innerHTML = marked.parse(parsed.entitiesAndDates);
+                document.getElementById('res-risks').innerHTML = marked.parse(parsed.strengthsAndVulnerabilities);
+                document.getElementById('res-checklist').innerHTML = marked.parse(parsed.proceduralChecklist);
+                document.getElementById('res-strategy').innerHTML = marked.parse(parsed.strategicRecommendations);
+
+                loadingEl.classList.add('hidden');
+                resultsGrid.classList.remove('hidden');
+                showToast('Risk & procedural diagnostics complete', 'success');
+            } catch (err) {
+                loadingEl.classList.add('hidden');
+                showToast('Analysis interrupted. Please retry.', 'warning');
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Utility: Basic HTML escaping for user chat bubbles
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        // =========================================================================
+        // 8. INITIALIZATION ON LOAD
+        // =========================================================================
+        window.onload = function() {
+            renderCases();
+            updateActiveCaseContextUI();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
